@@ -8,4 +8,10 @@ export const paths = {
   resetPassword: '/reset-password',
   home: '/home',
   categories: '/categories',
+  cart: '/cart',
+  checkout: '/checkout',
+  orderComplete: '/order-complete',
+  order: '/order',
+  /** Account area (nested routes under `/profile/...`) */
+  profile: '/profile',
 } as const

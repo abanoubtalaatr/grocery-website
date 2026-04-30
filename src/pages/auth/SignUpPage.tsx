@@ -8,6 +8,8 @@ import { paths } from '@/constants/paths'
 import { registerAccount } from '@/lib/api/authApi'
 import { ApiError } from '@/lib/api/apiError'
 import { toastApiError } from '@/lib/api/toastApiError'
+import { signUpFormSchema } from '@/lib/validation/authSchemas'
+import { toastFirstZodIssue } from '@/lib/validation/toastZodError'
 
 export function SignUpPage() {
   const [agree, setAgree] = useState(false)
@@ -16,11 +18,6 @@ export function SignUpPage() {
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (!agree) {
-      toast.error('You must agree to the terms and conditions.')
-      return
-    }
-
     const form = e.currentTarget
     const fd = new FormData(form)
     const username = String(fd.get('username') ?? '').trim()
@@ -29,14 +26,28 @@ export function SignUpPage() {
     const password = String(fd.get('password') ?? '')
     const password_confirmation = String(fd.get('password_confirmation') ?? '')
 
+    const parsed = signUpFormSchema.safeParse({
+      username,
+      email,
+      phone,
+      password,
+      password_confirmation,
+      agree,
+    })
+    if (!parsed.success) {
+      toastFirstZodIssue(parsed.error)
+      return
+    }
+
+    const d = parsed.data
     setBusy(true)
     try {
       await registerAccount({
-        username,
-        email,
-        phone,
-        password,
-        password_confirmation,
+        username: d.username,
+        email: d.email,
+        phone: d.phone,
+        password: d.password,
+        password_confirmation: d.password_confirmation,
         agree_terms: 1,
       })
       toast.success('Account created successfully.')

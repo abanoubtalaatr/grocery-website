@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { CategoryFilterSidebar, type CategoryRow } from '@/components/category/CategoryFilterSidebar'
+import { IconGrid } from '@/components/category/categoryIcons'
+import { iconForCategoryLabel } from '@/components/category/categoryFilterUtils'
 import { ProductCard } from '@/components/home/ProductCard'
 import { HomeBenefitsStrip } from '@/components/layout/HomeBenefitsStrip'
 import { SiteFooter } from '@/components/layout/SiteFooter'
@@ -11,7 +14,6 @@ import {
   fetchHotMeals,
   fetchNewProducts,
 } from '@/lib/api/mealsApi'
-import { cn } from '@/lib/cn'
 
 type SourceType = 'hot' | 'new' | 'best'
 
@@ -29,11 +31,73 @@ function dedupeById(items: CatalogItem[]) {
   })
 }
 
+function matchesProductType(
+  item: CatalogItem,
+  fresh: boolean,
+  organic: boolean,
+  frozen: boolean,
+): boolean {
+  if (!fresh && !organic && !frozen) {
+    return true
+  }
+  const n = item.name.toLowerCase()
+  const hitFresh = !/frozen/.test(n)
+  const hitOrganic = /organic/.test(n)
+  const hitFrozen = /frozen/.test(n)
+  return (
+    (fresh && hitFresh) || (organic && hitOrganic) || (frozen && hitFrozen)
+  )
+}
+
+function passesStockFilter(
+  item: CatalogItem,
+  stockIn: boolean,
+  stockOut: boolean,
+): boolean {
+  if (!stockIn && !stockOut) {
+    return true
+  }
+  const hasPrice = item.price != null && Number.isFinite(item.price)
+  if (stockIn && stockOut) {
+    return true
+  }
+  if (stockIn) {
+    return hasPrice
+  }
+  return !hasPrice
+}
+
+function passesPriceRange(
+  item: CatalogItem,
+  min: number,
+  max: number,
+  boundMin: number,
+  boundMax: number,
+): boolean {
+  const fullRange = min <= boundMin && max >= boundMax
+  if (item.price == null || !Number.isFinite(item.price)) {
+    return fullRange
+  }
+  return item.price >= min && item.price <= max
+}
+
 export function CategoriesPage() {
   const [allItems, setAllItems] = useState<CatalogItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [activeCategory, setActiveCategory] = useState<string>('all')
+  const [selectedBrands, setSelectedBrands] = useState<string[]>([])
+  const [productFresh, setProductFresh] = useState(false)
+  const [productOrganic, setProductOrganic] = useState(false)
+  const [productFrozen, setProductFrozen] = useState(false)
+  const [stockIn, setStockIn] = useState(true)
+  const [stockOut, setStockOut] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  /** When `null`, min/max follow catalog bounds. After the user drags sliders, we store overrides. */
+  const [userPriceRange, setUserPriceRange] = useState<{
+    min: number
+    max: number
+  } | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -93,19 +157,143 @@ export function CategoriesPage() {
       ),
     )
       .sort((a, b) => a.localeCompare(b))
-      .slice(0, 10)
+      .slice(0, 12)
 
     return ['All', ...dynamic]
   }, [allItems])
 
-  const filteredItems = useMemo(() => {
-    if (activeCategory === 'all') {
-      return allItems
+  const categoryRows = useMemo((): CategoryRow[] => {
+    const rows: CategoryRow[] = [{ value: 'all', label: 'All', icon: IconGrid }]
+    for (const label of categoryOptions) {
+      if (label === 'All') {
+        continue
+      }
+      const value = label.toLowerCase()
+      const Icon = iconForCategoryLabel(label)
+      rows.push({ value, label, icon: Icon })
     }
-    return allItems.filter(
-      (item) => item.categoryLabel.toLowerCase() === activeCategory,
+    return rows
+  }, [categoryOptions])
+
+  const brandOptions = useMemo(() => {
+    const set = new Set<string>()
+    for (const item of allItems) {
+      const v = item.vendorLabel.replace(/^By\s+/i, '').trim()
+      if (v) {
+        set.add(v)
+      }
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b)).slice(0, 8)
+  }, [allItems])
+
+  const { priceMinBound, priceMaxBound } = useMemo(() => {
+    const prices = allItems
+      .map((i) => i.price)
+      .filter((n): n is number => n != null && Number.isFinite(n))
+    if (prices.length === 0) {
+      return { priceMinBound: 0, priceMaxBound: 0 }
+    }
+    const lo = Math.floor(Math.min(...prices))
+    const hi = Math.ceil(Math.max(...prices))
+    return { priceMinBound: lo, priceMaxBound: Math.max(lo + 1, hi) }
+  }, [allItems])
+
+  const priceRangeMin = userPriceRange?.min ?? priceMinBound
+  const priceRangeMax = userPriceRange?.max ?? priceMaxBound
+
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return allItems.filter((item) => {
+      if (activeCategory !== 'all') {
+        if (item.categoryLabel.toLowerCase() !== activeCategory) {
+          return false
+        }
+      }
+      if (q && !item.name.toLowerCase().includes(q)) {
+        return false
+      }
+      if (selectedBrands.length > 0) {
+        const v = item.vendorLabel.replace(/^By\s+/i, '').trim()
+        if (!selectedBrands.some((b) => v.toLowerCase() === b.toLowerCase())) {
+          return false
+        }
+      }
+      if (
+        !matchesProductType(item, productFresh, productOrganic, productFrozen)
+      ) {
+        return false
+      }
+      if (!passesStockFilter(item, stockIn, stockOut)) {
+        return false
+      }
+      if (
+        !passesPriceRange(
+          item,
+          priceRangeMin,
+          priceRangeMax,
+          priceMinBound,
+          priceMaxBound,
+        )
+      ) {
+        return false
+      }
+      return true
+    })
+  }, [
+    allItems,
+    activeCategory,
+    searchQuery,
+    selectedBrands,
+    productFresh,
+    productOrganic,
+    productFrozen,
+    stockIn,
+    stockOut,
+    priceRangeMin,
+    priceRangeMax,
+    priceMinBound,
+    priceMaxBound,
+  ])
+
+  function onBrandToggle(brand: string, selected: boolean) {
+    setSelectedBrands((prev) =>
+      selected ? [...prev, brand] : prev.filter((b) => b !== brand),
     )
-  }, [activeCategory, allItems])
+  }
+
+  function onProductTypeChange(
+    key: 'fresh' | 'organic' | 'frozen',
+    value: boolean,
+  ) {
+    if (key === 'fresh') {
+      setProductFresh(value)
+    } else if (key === 'organic') {
+      setProductOrganic(value)
+    } else {
+      setProductFrozen(value)
+    }
+  }
+
+  function onStockChange(key: 'in' | 'out', value: boolean) {
+    if (key === 'in') {
+      setStockIn(value)
+    } else {
+      setStockOut(value)
+    }
+  }
+
+  function onPriceRangeChange(min: number, max: number) {
+    const lo = priceMinBound
+    const hi = priceMaxBound
+    let a = Math.min(min, max)
+    let b = Math.max(min, max)
+    a = Math.max(lo, Math.min(a, hi))
+    b = Math.max(lo, Math.min(b, hi))
+    if (a > b) {
+      ;[a, b] = [b, a]
+    }
+    setUserPriceRange({ min: a, max: b })
+  }
 
   return (
     <div className="bg-white flex min-h-svh w-full flex-col">
@@ -128,7 +316,6 @@ export function CategoriesPage() {
             aria-hidden
           />
           <div className="mx-auto flex max-w-6xl flex-col gap-8 md:flex-row md:items-end md:justify-between">
-            
             <p className="text-sm font-semibold text-white">
               <Link to={paths.home} className="hover:text-sky-300 transition">
                 Home
@@ -138,7 +325,7 @@ export function CategoriesPage() {
             </p>
             <div>
               <p className="text-sm font-semibold tracking-wide text-white/90">
-                 WELCOME TO OUR COMPANY
+                WELCOME TO OUR COMPANY
               </p>
               <h1
                 id="categories-hero-title"
@@ -150,71 +337,79 @@ export function CategoriesPage() {
           </div>
         </section>
 
-        <section className="bg-grocery-50/40 border-grocery-100 border-b px-4 py-8">
-          <div className="mx-auto max-w-6xl">
-            <h2 className="text-grocery-900 mt-2 text-3xl font-bold">
-              Shop by Categories
+        <section className="bg-grocery-50/40 border-grocery-100 border-b px-4 py-10">
+          <div className="mx-auto max-w-7xl">
+            <h2 className="text-grocery-900 text-2xl font-bold tracking-tight md:text-3xl">
+              Shop by category
             </h2>
-            <p className="text-grocery-600 mt-2 text-sm">
-              Browse items from hot deals, new products, and best sells.
+            <p className="text-grocery-600 mt-1 text-sm">
+              Use the filters to narrow products from hot deals, new arrivals, and
+              best sellers.
             </p>
-            <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
-              {categoryOptions.map((label) => {
-                const value = label.toLowerCase()
-                const active = activeCategory === value
-                return (
-                  <button
-                    key={label}
-                    type="button"
-                    onClick={() => setActiveCategory(value)}
-                    className={cn(
-                      'shrink-0 rounded-full px-4 py-2 text-sm font-medium transition',
-                      active
-                        ? 'bg-grocery-900 text-white'
-                        : 'bg-white text-grocery-700 border-grocery-200 border hover:bg-grocery-100',
-                    )}
-                  >
-                    {label}
-                  </button>
-                )
-              })}
+
+            <div className="mt-8 flex flex-col gap-8 lg:flex-row lg:items-start">
+              <CategoryFilterSidebar
+                categoryRows={categoryRows}
+                activeCategory={activeCategory}
+                onCategoryChange={setActiveCategory}
+                brandOptions={brandOptions}
+                selectedBrands={selectedBrands}
+                onBrandToggle={onBrandToggle}
+                productFresh={productFresh}
+                productOrganic={productOrganic}
+                productFrozen={productFrozen}
+                onProductTypeChange={onProductTypeChange}
+                stockIn={stockIn}
+                stockOut={stockOut}
+                onStockChange={onStockChange}
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                onSearchSubmit={() => undefined}
+                priceMinBound={priceMinBound}
+                priceMaxBound={priceMaxBound}
+                priceRangeMin={priceRangeMin}
+                priceRangeMax={priceRangeMax}
+                onPriceRangeChange={onPriceRangeChange}
+              />
+
+              <div className="min-w-0 flex-1">
+                {loading && (
+                  <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3">
+                    {Array.from({ length: 9 }).map((_, i) => (
+                      <li
+                        key={i}
+                        className="border-grocery-100 bg-white rounded-2xl border p-3 shadow-sm"
+                      >
+                        <div className="bg-grocery-100 aspect-square w-full animate-pulse rounded-xl" />
+                        <div className="bg-grocery-100 mt-3 h-3 w-1/3 animate-pulse rounded" />
+                        <div className="bg-grocery-100 mt-2 h-4 w-4/5 animate-pulse rounded" />
+                        <div className="bg-grocery-100 mt-3 h-9 w-full animate-pulse rounded-lg" />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {!loading && error && (
+                  <p className="text-grocery-600 text-sm">{error}</p>
+                )}
+
+                {!loading && !error && filteredItems.length === 0 && (
+                  <p className="text-grocery-600 text-sm">
+                    No products match your filters. Try clearing some options.
+                  </p>
+                )}
+
+                {!loading && filteredItems.length > 0 && (
+                  <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3">
+                    {filteredItems.map((item) => (
+                      <li key={`${item.source}-${item.id}`}>
+                        <ProductCard meal={item} cartLineId={`${item.source}:${item.id}`} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
-          </div>
-        </section>
-
-        <section className="px-4 py-10">
-          <div className="mx-auto max-w-6xl">
-            {loading && (
-              <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
-                {Array.from({ length: 10 }).map((_, i) => (
-                  <li
-                    key={i}
-                    className="border-grocery-100 bg-white rounded-2xl border p-3 shadow-sm"
-                  >
-                    <div className="bg-grocery-100 aspect-square w-full animate-pulse rounded-xl" />
-                    <div className="bg-grocery-100 mt-3 h-3 w-1/3 animate-pulse rounded" />
-                    <div className="bg-grocery-100 mt-2 h-4 w-4/5 animate-pulse rounded" />
-                    <div className="bg-grocery-100 mt-3 h-9 w-full animate-pulse rounded-lg" />
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {!loading && error && <p className="text-grocery-600 text-sm">{error}</p>}
-
-            {!loading && !error && filteredItems.length === 0 && (
-              <p className="text-grocery-600 text-sm">No products found for this category.</p>
-            )}
-
-            {!loading && filteredItems.length > 0 && (
-              <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
-                {filteredItems.map((item) => (
-                  <li key={`${item.source}-${item.id}`}>
-                    <ProductCard meal={item} />
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
         </section>
       </main>

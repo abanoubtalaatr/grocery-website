@@ -8,6 +8,7 @@ export function BestSellsSection() {
       title="Daily Best Sells"
       fetcher={fetchBestSells}
       emptyMessage="No best sells available yet."
+      cartLinePrefix="best:"
     />
   )
 }

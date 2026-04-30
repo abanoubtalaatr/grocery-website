@@ -8,6 +8,8 @@ import { paths } from '@/constants/paths'
 import { requestForgotPassword } from '@/lib/api/authApi'
 import { ApiError } from '@/lib/api/apiError'
 import { toastApiError } from '@/lib/api/toastApiError'
+import { forgotPasswordFormSchema } from '@/lib/validation/authSchemas'
+import { toastFirstZodIssue } from '@/lib/validation/toastZodError'
 
 export function ForgotPasswordPage() {
   const [busy, setBusy] = useState(false)
@@ -18,14 +20,16 @@ export function ForgotPasswordPage() {
     const identifier = String(
       new FormData(e.currentTarget).get('identifier') ?? '',
     ).trim()
-    if (!identifier) {
-      toast.error('Enter your email or phone number.')
+
+    const parsed = forgotPasswordFormSchema.safeParse({ identifier })
+    if (!parsed.success) {
+      toastFirstZodIssue(parsed.error)
       return
     }
 
     setBusy(true)
     try {
-      await requestForgotPassword({ identifier })
+      await requestForgotPassword({ identifier: parsed.data.identifier })
       toast.success('If an account exists, we sent a code to your email or phone.')
       navigate(paths.verifyOtp, { state: { identifier }, replace: true })
     } catch (err) {

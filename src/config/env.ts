@@ -9,4 +9,11 @@ export const env = {
   apiBaseUrl: stripTrailingSlash(
     import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE,
   ),
+  /**
+   * Backend Google OAuth entry endpoint (expects POST in this app).
+   * Override with `VITE_GOOGLE_LOGIN_URL` when needed.
+   */
+  googleLoginUrl: stripTrailingSlash(
+    import.meta.env.VITE_GOOGLE_LOGIN_URL || `${DEFAULT_API_BASE}/api/auth/google`,
+  ),
 } as const

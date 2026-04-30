@@ -35,6 +35,44 @@ export function extractAccessToken(data: unknown): string | null {
   return from(o) ?? (typeof o.data === 'object' ? from(o.data) : null)
 }
 
+/** Normalized user from Laravel-style auth payloads. */
+export type AuthUser = {
+  id: number
+  username: string
+  email: string
+  phone: string
+}
+
+/**
+ * Reads `user` from common shapes: `{ user }`, `{ data: { user } }`.
+ */
+export function extractUserFromAuthResponse(data: unknown): AuthUser | null {
+  if (data == null || typeof data !== 'object') {
+    return null
+  }
+  const o = data as JsonRecord
+  let userUnknown: unknown = o.user
+  if (userUnknown == null && o.data != null && typeof o.data === 'object') {
+    userUnknown = (o.data as JsonRecord).user
+  }
+  if (userUnknown == null || typeof userUnknown !== 'object' || Array.isArray(userUnknown)) {
+    return null
+  }
+  const u = userUnknown as JsonRecord
+  const idRaw = u.id
+  const id = typeof idRaw === 'number' ? idRaw : Number(idRaw)
+  if (!Number.isFinite(id)) {
+    return null
+  }
+  const username = typeof u.username === 'string' ? u.username.trim() : ''
+  const email = typeof u.email === 'string' ? u.email.trim() : ''
+  const phone = typeof u.phone === 'string' ? u.phone.trim() : ''
+  if (!username && !email) {
+    return null
+  }
+  return { id, username, email, phone }
+}
+
 function humanizeField(field: string) {
   return field
     .replace(/_/g, ' ')

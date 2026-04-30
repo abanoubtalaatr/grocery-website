@@ -8,6 +8,7 @@ export function NewProductsSection() {
       title="New Product"
       fetcher={fetchNewProducts}
       emptyMessage="No new products right now — check back soon."
+      cartLinePrefix="new:"
     />
   )
 }

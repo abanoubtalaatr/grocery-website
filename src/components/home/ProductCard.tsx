@@ -1,5 +1,6 @@
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
+import { useCart } from '@/features/cart/index'
 import type { HotMeal } from '@/lib/api/mealsApi'
 import { cn } from '@/lib/cn'
 
@@ -52,9 +53,25 @@ function CartPlusIcon({ className }: { className?: string }) {
   )
 }
 
-export function ProductCard({ meal }: { meal: HotMeal }) {
+export type ProductCardProps = {
+  meal: HotMeal
+  /** Stable key when the same catalogue id appears in multiple lists (e.g. hot vs new). */
+  cartLineId?: string
+}
+
+export function ProductCard({ meal, cartLineId }: ProductCardProps) {
+  const { addItem } = useCart()
   const priceStr = formatPrice(meal.price)
   const wasStr = formatPrice(meal.compareAtPrice)
+
+  function handleAddToCart() {
+    if (meal.price == null || !Number.isFinite(meal.price)) {
+      toast.error('This item has no price yet and can’t be added.')
+      return
+    }
+    addItem(meal, cartLineId)
+    toast.success(`Added “${meal.name}” to cart`)
+  }
 
   return (
     <article className="border-grocery-100 bg-white flex h-full flex-col rounded-2xl border p-3 shadow-sm transition hover:shadow-md">
@@ -94,10 +111,10 @@ export function ProductCard({ meal }: { meal: HotMeal }) {
       <Button
         type="button"
         className="mt-3 h-10 min-h-0 gap-2 text-sm"
-        onClick={() => toast.message(`“${meal.name}” — cart coming soon.`)}
+        onClick={handleAddToCart}
       >
         <CartPlusIcon className="text-white" />
-        Add
+        Add to cart
       </Button>
     </article>
   )

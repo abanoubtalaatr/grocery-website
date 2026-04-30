@@ -37,6 +37,8 @@ type ProductsSectionProps = {
   title: string
   fetcher: () => Promise<CatalogProduct[]>
   emptyMessage: string
+  /** Prefix for cart line ids so lists don’t collide (e.g. `"hot-"`). */
+  cartLinePrefix?: string
 }
 
 export function ProductsSection({
@@ -44,6 +46,7 @@ export function ProductsSection({
   title,
   fetcher,
   emptyMessage,
+  cartLinePrefix,
 }: ProductsSectionProps) {
   const [items, setItems] = useState<CatalogProduct[]>([])
   const [loading, setLoading] = useState(true)
@@ -153,7 +156,12 @@ export function ProductsSection({
           <ul className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
             {filtered.map((item) => (
               <li key={item.id}>
-                <ProductCard meal={item} />
+                <ProductCard
+                  meal={item}
+                  cartLineId={
+                    cartLinePrefix ? `${cartLinePrefix}${item.id}` : undefined
+                  }
+                />
               </li>
             ))}
           </ul>

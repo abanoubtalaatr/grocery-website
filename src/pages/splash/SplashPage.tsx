@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { GroceryLogoMark } from '@/components/brand/GroceryLogoMark'
 import { paths } from '@/constants/paths'
 import { storageKeys } from '@/constants/storageKeys'
-import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
+import { usePrefersReducedMotion } from '@/lib/hooks/usePrefersReducedMotion'
 import { cn } from '@/lib/cn'
 
 const TOTAL_MS = 2500

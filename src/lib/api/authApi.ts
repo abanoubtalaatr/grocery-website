@@ -1,7 +1,40 @@
+import axios from 'axios'
 import { env } from '@/config/env'
 import { ApiError } from '@/lib/api/apiError'
-import { extractAccessToken, getErrorMessageFromBody } from '@/lib/auth/parseApiResponse'
-import { setStoredToken } from '@/lib/auth/authTokenStorage'
+import { apiClient, publicApiClient } from '@/lib/api/httpClient'
+import {
+  extractAccessToken,
+  extractUserFromAuthResponse,
+  getErrorMessageFromBody,
+} from '@/lib/auth/parseApiResponse'
+import { clearStoredUser, setStoredToken, setStoredUser } from '@/lib/auth/authTokenStorage'
+
+function persistUserFromAuthResponse(raw: unknown) {
+  const user = extractUserFromAuthResponse(raw)
+  if (user) {
+    setStoredUser(user)
+  } else {
+    clearStoredUser()
+  }
+}
+
+async function postAuthJson(
+  path: string,
+  body: unknown,
+  getMessage: (raw: unknown, status: number) => string,
+): Promise<{ raw: unknown; status: number }> {
+  try {
+    const res = await publicApiClient.post<unknown>(path, body)
+    return { raw: res.data, status: res.status }
+  } catch (err) {
+    if (axios.isAxiosError(err) && err.response) {
+      const status = err.response.status
+      const raw = err.response.data ?? {}
+      throw new ApiError(getMessage(raw, status), status, raw)
+    }
+    throw err
+  }
+}
 
 export type LoginRequestBody = {
   /** Email or phone — matches backend `login` field. */
@@ -12,33 +45,25 @@ export type LoginRequestBody = {
 export type LoginResult = { token: string; raw: unknown }
 
 export async function loginWithPassword(body: LoginRequestBody): Promise<LoginResult> {
-  const res = await fetch(`${env.apiBaseUrl}/api/auth/login`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({ login: body.login, password: body.password }),
-  })
-
-  const raw: unknown = await res.json().catch(() => ({}))
-
-  if (!res.ok) {
-    const message = getErrorMessageFromBody(
-      raw,
-      res.status === 401 || res.status === 422
-        ? 'Please check your credentials and try again.'
-        : 'Could not sign you in. Try again in a moment.',
-    )
-    throw new ApiError(message, res.status, raw)
-  }
+  const { raw, status } = await postAuthJson(
+    '/api/auth/login',
+    { login: body.login, password: body.password },
+    (raw, status) =>
+      getErrorMessageFromBody(
+        raw,
+        status === 401 || status === 422
+          ? 'Please check your credentials and try again.'
+          : 'Could not sign you in. Try again in a moment.',
+      ),
+  )
 
   const token = extractAccessToken(raw)
   if (!token) {
-    throw new ApiError('Signed in, but the server did not return a token.', res.status, raw)
+    throw new ApiError('Signed in, but the server did not return a token.', status, raw)
   }
 
   setStoredToken(token)
+  persistUserFromAuthResponse(raw)
   return { token, raw }
 }
 
@@ -54,30 +79,19 @@ export type RegisterRequestBody = {
 export type RegisterResult = { token: string | null; raw: unknown }
 
 export async function registerAccount(body: RegisterRequestBody): Promise<RegisterResult> {
-  const res = await fetch(`${env.apiBaseUrl}/api/auth/register`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify(body),
-  })
-
-  const raw: unknown = await res.json().catch(() => ({}))
-
-  if (!res.ok) {
-    const message = getErrorMessageFromBody(
+  const { raw } = await postAuthJson('/api/auth/register', body, (raw, status) =>
+    getErrorMessageFromBody(
       raw,
-      res.status === 422
+      status === 422
         ? 'Please check your details and try again.'
         : 'Could not complete registration. Try again in a moment.',
-    )
-    throw new ApiError(message, res.status, raw)
-  }
+    ),
+  )
 
   const token = extractAccessToken(raw)
   if (token) {
     setStoredToken(token)
+    persistUserFromAuthResponse(raw)
   }
   return { token, raw }
 }
@@ -87,24 +101,12 @@ export type ForgotPasswordBody = {
 }
 
 export async function requestForgotPassword(body: ForgotPasswordBody) {
-  const res = await fetch(`${env.apiBaseUrl}/api/auth/forgot-password`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({ identifier: body.identifier }),
-  })
-
-  const raw: unknown = await res.json().catch(() => ({}))
-
-  if (!res.ok) {
-    const message = getErrorMessageFromBody(
-      raw,
-      'Could not send the reset code. Please try again.',
-    )
-    throw new ApiError(message, res.status, raw)
-  }
+  const { raw } = await postAuthJson(
+    '/api/auth/forgot-password',
+    { identifier: body.identifier },
+    (raw) =>
+      getErrorMessageFromBody(raw, 'Could not send the reset code. Please try again.'),
+  )
 
   return { raw }
 }
@@ -117,31 +119,20 @@ export type VerifyOtpBody = {
 export type VerifyOtpResult = { token: string | null; raw: unknown }
 
 export async function verifyPasswordOtp(body: VerifyOtpBody): Promise<VerifyOtpResult> {
-  const res = await fetch(`${env.apiBaseUrl}/api/auth/verify-otp`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({
+  const { raw } = await postAuthJson(
+    '/api/auth/verify-otp',
+    {
       identifier: body.identifier,
       otp: body.otp,
-    }),
-  })
-
-  const raw: unknown = await res.json().catch(() => ({}))
-
-  if (!res.ok) {
-    const message = getErrorMessageFromBody(
-      raw,
-      'Invalid or expired code. Please try again.',
-    )
-    throw new ApiError(message, res.status, raw)
-  }
+    },
+    (raw) =>
+      getErrorMessageFromBody(raw, 'Invalid or expired code. Please try again.'),
+  )
 
   const token = extractAccessToken(raw)
   if (token) {
     setStoredToken(token)
+    persistUserFromAuthResponse(raw)
   }
   return { token, raw }
 }
@@ -158,35 +149,48 @@ export type ResetPasswordResult = { token: string | null; raw: unknown }
 export async function resetPasswordWithOtp(
   body: ResetPasswordBody,
 ): Promise<ResetPasswordResult> {
-  const res = await fetch(`${env.apiBaseUrl}/api/auth/reset-password`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({
+  const { raw } = await postAuthJson(
+    '/api/auth/reset-password',
+    {
       identifier: body.identifier,
       otp: body.otp,
       password: body.password,
       password_confirmation: body.password_confirmation,
-    }),
-  })
-
-  const raw: unknown = await res.json().catch(() => ({}))
-
-  if (!res.ok) {
-    const message = getErrorMessageFromBody(
-      raw,
-      res.status === 422
-        ? 'Please check your code and password fields.'
-        : 'Could not reset password. Try again in a moment.',
-    )
-    throw new ApiError(message, res.status, raw)
-  }
+    },
+    (raw, status) =>
+      getErrorMessageFromBody(
+        raw,
+        status === 422
+          ? 'Please check your code and password fields.'
+          : 'Could not reset password. Try again in a moment.',
+      ),
+  )
 
   const token = extractAccessToken(raw)
   if (token) {
     setStoredToken(token)
+    persistUserFromAuthResponse(raw)
   }
   return { token, raw }
+}
+
+/** POST `/api/auth/logout` with the current Bearer token. Clear local storage in the UI after. */
+export async function logoutSession(): Promise<void> {
+  await apiClient.post('/api/auth/logout')
+}
+
+/**
+ * Starts Google OAuth with POST (some backends reject GET for this route).
+ * Uses a temporary form submit so browser can follow server redirects.
+ */
+export function redirectToGoogleLogin(): void {
+  if (typeof window === 'undefined') {
+    return
+  }
+  const form = window.document.createElement('form')
+  form.method = 'POST'
+  form.action = env.googleLoginUrl
+  form.style.display = 'none'
+  window.document.body.appendChild(form)
+  form.submit()
 }

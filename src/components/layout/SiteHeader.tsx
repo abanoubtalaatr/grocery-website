@@ -1,9 +1,18 @@
+import {  useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { GroceryWordmark } from '@/components/brand/GroceryWordmark'
 import { Button } from '@/components/ui/Button'
 import { paths } from '@/constants/paths'
-import { clearStoredToken, getStoredToken } from '@/lib/auth/authTokenStorage'
+import { profilePath } from '@/pages/profile/profileNavData'
+import { logoutSession } from '@/lib/api/authApi'
+
+import {
+  clearStoredToken,
+  getAuthDisplayName,
+  getStoredToken,
+} from '@/lib/auth/authTokenStorage'
+import { useCart } from '@/features/cart/index'
 import { cn } from '@/lib/cn'
 
 function HomeNavIcon({ className }: { className?: string }) {
@@ -63,6 +72,25 @@ function SearchIcon({ className }: { className?: string }) {
   )
 }
 
+function UserCircleIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={cn('h-5 w-5 shrink-0', className)}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      aria-hidden
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.5 20.25a7.5 7.5 0 0 1 15 0"
+      />
+    </svg>
+  )
+}
+
 function CartIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -87,11 +115,26 @@ const navLinkClass =
 
 export function SiteHeader() {
   const navigate = useNavigate()
+  
   const hasToken = Boolean(getStoredToken())
+  const [loggingOut, setLoggingOut] = useState(false)
+  const { totalQuantity } = useCart()
+  const profileLabel = hasToken ? getAuthDisplayName() : ''
 
-  function onLogout() {
-    clearStoredToken()
-    navigate(paths.login, { replace: true })
+  async function onLogout() {
+    if (loggingOut) {
+      return
+    }
+    setLoggingOut(true)
+    try {
+      await logoutSession()
+    } catch {
+      toast.error('Could not reach the server. You were signed out on this device.')
+    } finally {
+      clearStoredToken()
+      setLoggingOut(false)
+      navigate(paths.login, { replace: true })
+    }
   }
 
   return (
@@ -154,20 +197,37 @@ export function SiteHeader() {
         </div>
 
         <div className="flex items-center justify-end gap-2 sm:gap-3">
-          <button
-            type="button"
-            className={cn(navLinkClass, 'text-grocery-700')}
-            onClick={() => toast.message('Cart is coming soon.')}
+          {hasToken && (
+            <Link
+              to={profilePath('orders')}
+              className={cn(navLinkClass, 'text-grocery-700 max-w-[8rem]')}
+              title={profileLabel}
+            >
+              <UserCircleIcon />
+              <span className="hidden truncate sm:inline">{profileLabel}</span>
+            </Link>
+          )}
+          <Link
+            to={paths.cart}
+            className={cn(navLinkClass, 'text-grocery-700 relative')}
           >
             <CartIcon />
             <span className="hidden sm:inline">My cart</span>
-          </button>
+            {totalQuantity > 0 && (
+              <span className="bg-sky-500 text-white absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none">
+                {totalQuantity > 99 ? '99+' : totalQuantity}
+              </span>
+            )}
+          </Link>
           {hasToken ? (
             <Button
               type="button"
               variant="secondary"
               className="h-10 min-h-0 w-auto shrink-0 px-4 text-sm"
-              onClick={onLogout}
+              onClick={() => {
+                void onLogout()
+              }}
+              loading={loggingOut}
             >
               Log out
             </Button>

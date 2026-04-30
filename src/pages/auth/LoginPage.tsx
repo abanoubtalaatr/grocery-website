@@ -4,10 +4,12 @@ import { toast } from 'sonner'
 import { FacebookIcon, GoogleIcon, EnvelopeIcon, LockIcon } from '@/components/ui/FormIcons'
 import { TextField } from '@/components/ui/TextField'
 import { paths } from '@/constants/paths'
-import { loginWithPassword } from '@/lib/api/authApi'
+import { loginWithPassword, redirectToGoogleLogin } from '@/lib/api/authApi'
 import { ApiError } from '@/lib/api/apiError'
 import { toastApiError } from '@/lib/api/toastApiError'
 import { cn } from '@/lib/cn'
+import { loginFormSchema } from '@/lib/validation/authSchemas'
+import { toastFirstZodIssue } from '@/lib/validation/toastZodError'
 
 function SocialCardButton({
   className,
@@ -48,14 +50,15 @@ export function LoginPage() {
     const login = String(new FormData(form).get('login') ?? '').trim()
     const password = String(new FormData(form).get('password') ?? '')
 
-    if (!login || !password) {
-      toast.error('Please enter your email and password.')
+    const parsed = loginFormSchema.safeParse({ login, password })
+    if (!parsed.success) {
+      toastFirstZodIssue(parsed.error)
       return
     }
 
     setBusy(true)
     try {
-      await loginWithPassword({ login, password })
+      await loginWithPassword(parsed.data)
       toast.success('Welcome back!')
       navigate(paths.home, { replace: true })
     } catch (err) {
@@ -147,10 +150,10 @@ export function LoginPage() {
             <SocialCardButton
               type="button"
               aria-label="Continue with Google"
-              onClick={() => toast.info('Google sign-in is not connected yet.')}
+              onClick={redirectToGoogleLogin}
             >
               <GoogleIcon className="h-6 w-6" />
-              <span>Continue with google</span>
+              <span>Continue with Google</span>
             </SocialCardButton>
             <SocialCardButton
               type="button"

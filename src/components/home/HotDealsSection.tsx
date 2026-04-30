@@ -8,6 +8,7 @@ export function HotDealsSection() {
       title="Hot Deals"
       fetcher={fetchHotMeals}
       emptyMessage="No hot deals yet — check back soon."
+      cartLinePrefix="hot:"
     />
   )
 }

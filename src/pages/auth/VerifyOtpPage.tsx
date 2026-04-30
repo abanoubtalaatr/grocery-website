@@ -7,6 +7,8 @@ import { paths } from '@/constants/paths'
 import { verifyPasswordOtp } from '@/lib/api/authApi'
 import { ApiError } from '@/lib/api/apiError'
 import { toastApiError } from '@/lib/api/toastApiError'
+import { verifyOtpFormSchema } from '@/lib/validation/authSchemas'
+import { toastFirstZodIssue } from '@/lib/validation/toastZodError'
 
 type OtpLocationState = {
   identifier?: string
@@ -37,14 +39,18 @@ export function VerifyOtpPage() {
       return
     }
     const otp = otpDigits.join('').replace(/\D/g, '')
-    if (otp.length < 6) {
-      toast.error('Enter all 6 digits.')
+    const parsed = verifyOtpFormSchema.safeParse({ identifier, otp })
+    if (!parsed.success) {
+      toastFirstZodIssue(parsed.error)
       return
     }
 
     setBusy(true)
     try {
-      await verifyPasswordOtp({ identifier, otp })
+      await verifyPasswordOtp({
+        identifier: parsed.data.identifier,
+        otp: parsed.data.otp,
+      })
       toast.success('Code verified. Now choose a new password.')
       navigate(paths.resetPassword, { state: { identifier, otp }, replace: true })
     } catch (err) {

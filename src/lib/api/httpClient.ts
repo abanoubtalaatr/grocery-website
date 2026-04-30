@@ -1,25 +1,31 @@
+import axios from 'axios'
 import { env } from '@/config/env'
 import { getStoredToken } from '@/lib/auth/authTokenStorage'
 
-/**
- * `fetch` wrapper for authenticated calls. Paths are relative to the API base, e.g. `/api/user`.
- */
-export function apiFetch(path: string, init: RequestInit = {}) {
-  const url = path.startsWith('http')
-    ? path
-    : `${env.apiBaseUrl}${path.startsWith('/') ? path : `/${path}`}`
+function createBaseClient() {
+  return axios.create({
+    baseURL: env.apiBaseUrl,
+    headers: {
+      Accept: 'application/json',
+    },
+  })
+}
 
-  const headers = new Headers(init.headers)
+/**
+ * Login/register/forgot-password — no `Authorization` header so a stale stored
+ * token cannot affect auth endpoints (same as the previous plain `fetch` usage).
+ */
+export const publicApiClient = createBaseClient()
+
+/**
+ * Authenticated API calls. Sends `Bearer` when a token exists.
+ */
+export const apiClient = createBaseClient()
+
+apiClient.interceptors.request.use((config) => {
   const token = getStoredToken()
   if (token) {
-    headers.set('Authorization', `Bearer ${token}`)
+    config.headers.Authorization = `Bearer ${token}`
   }
-  if (!headers.has('Accept')) {
-    headers.set('Accept', 'application/json')
-  }
-  if (init.body && !headers.has('Content-Type') && typeof init.body === 'string') {
-    headers.set('Content-Type', 'application/json')
-  }
-
-  return fetch(url, { ...init, headers })
-}
+  return config
+})

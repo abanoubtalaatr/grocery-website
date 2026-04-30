@@ -8,6 +8,8 @@ import { paths } from '@/constants/paths'
 import { resetPasswordWithOtp } from '@/lib/api/authApi'
 import { ApiError } from '@/lib/api/apiError'
 import { toastApiError } from '@/lib/api/toastApiError'
+import { resetPasswordFormSchema } from '@/lib/validation/authSchemas'
+import { toastFirstZodIssue } from '@/lib/validation/toastZodError'
 
 type ResetLocationState = {
   identifier?: string
@@ -57,19 +59,21 @@ export function ResetPasswordPage() {
       navigate(paths.verifyOtp, { state: { identifier }, replace: true })
       return
     }
-    if (!password || !password_confirmation) {
-      toast.error('Enter and confirm your new password.')
+
+    const parsed = resetPasswordFormSchema.safeParse({
+      identifier,
+      otp,
+      password,
+      password_confirmation,
+    })
+    if (!parsed.success) {
+      toastFirstZodIssue(parsed.error)
       return
     }
 
     setBusy(true)
     try {
-      const { token } = await resetPasswordWithOtp({
-        identifier,
-        otp,
-        password,
-        password_confirmation,
-      })
+      const { token } = await resetPasswordWithOtp(parsed.data)
       toast.success('Your password has been updated.')
       if (token) {
         navigate(paths.home, { replace: true })

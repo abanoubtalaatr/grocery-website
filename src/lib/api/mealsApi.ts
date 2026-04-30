@@ -1,7 +1,8 @@
+import axios from 'axios'
 import { env } from '@/config/env'
 import { getErrorMessageFromBody } from '@/lib/auth/parseApiResponse'
 import { ApiError } from '@/lib/api/apiError'
-import { apiFetch } from '@/lib/api/httpClient'
+import { apiClient } from '@/lib/api/httpClient'
 
 export type HotMeal = {
   id: string
@@ -142,19 +143,34 @@ function normalizeHotMeal(row: unknown, index: number): HotMeal | null {
   }
 }
 
-export async function fetchHotMeals(): Promise<HotMeal[]> {
-  const res = await apiFetch('/api/meals/hot', { method: 'GET' })
-  const raw: unknown = await res.json().catch(() => ({}))
-
-  if (!res.ok) {
-    const message = getErrorMessageFromBody(
-      raw,
-      res.status === 404
-        ? 'Hot deals are not available right now.'
-        : 'Could not load hot deals. Try again shortly.',
-    )
-    throw new ApiError(message, res.status, raw)
+async function getCatalogJson(
+  endpoint: string,
+  notFoundFallback: string,
+  generalFallback: string,
+): Promise<unknown> {
+  try {
+    const res = await apiClient.get<unknown>(endpoint)
+    return res.data
+  } catch (err) {
+    if (axios.isAxiosError(err) && err.response) {
+      const status = err.response.status
+      const raw = err.response.data ?? {}
+      const message = getErrorMessageFromBody(
+        raw,
+        status === 404 ? notFoundFallback : generalFallback,
+      )
+      throw new ApiError(message, status, raw)
+    }
+    throw err
   }
+}
+
+export async function fetchHotMeals(): Promise<HotMeal[]> {
+  const raw = await getCatalogJson(
+    '/api/meals/hot',
+    'Hot deals are not available right now.',
+    'Could not load hot deals. Try again shortly.',
+  )
 
   const body = asRecord(raw)
   let list: unknown = body?.data
@@ -182,16 +198,7 @@ async function fetchProductsFromEndpoint(
   notFoundFallback: string,
   generalFallback: string,
 ): Promise<CatalogProduct[]> {
-  const res = await apiFetch(endpoint, { method: 'GET' })
-  const raw: unknown = await res.json().catch(() => ({}))
-
-  if (!res.ok) {
-    const message = getErrorMessageFromBody(
-      raw,
-      res.status === 404 ? notFoundFallback : generalFallback,
-    )
-    throw new ApiError(message, res.status, raw)
-  }
+  const raw = await getCatalogJson(endpoint, notFoundFallback, generalFallback)
 
   const body = asRecord(raw)
   let list: unknown = body?.data
