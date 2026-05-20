@@ -1,4 +1,6 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { FacebookIcon, GoogleIcon, EnvelopeIcon, LockIcon } from '@/components/ui/FormIcons'
@@ -8,8 +10,7 @@ import { loginWithPassword, redirectToGoogleLogin } from '@/lib/api/authApi'
 import { ApiError } from '@/lib/api/apiError'
 import { toastApiError } from '@/lib/api/toastApiError'
 import { cn } from '@/lib/cn'
-import { loginFormSchema } from '@/lib/validation/authSchemas'
-import { toastFirstZodIssue } from '@/lib/validation/toastZodError'
+import { loginFormSchema, type LoginFormValues } from '@/lib/validation/authSchemas'
 
 function SocialCardButton({
   className,
@@ -44,21 +45,19 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const form = e.currentTarget
-    const login = String(new FormData(form).get('login') ?? '').trim()
-    const password = String(new FormData(form).get('password') ?? '')
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginFormSchema),
+    defaultValues: { login: '', password: '' },
+  })
 
-    const parsed = loginFormSchema.safeParse({ login, password })
-    if (!parsed.success) {
-      toastFirstZodIssue(parsed.error)
-      return
-    }
-
+  async function onValid(data: LoginFormValues) {
     setBusy(true)
     try {
-      await loginWithPassword(parsed.data)
+      await loginWithPassword(data)
       toast.success('Welcome back!')
       navigate(paths.home, { replace: true })
     } catch (err) {
@@ -93,9 +92,7 @@ export function LoginPage() {
             }}
           />
           <div className="from-grocery-900/5 absolute inset-0 bg-gradient-to-b to-black/0" />
-          <div className="relative z-10 flex h-full min-h-56 items-center justify-center p-8 md:min-h-0">
-         
-          </div>
+          <div className="relative z-10 flex h-full min-h-56 items-center justify-center p-8 md:min-h-0" />
         </aside>
 
         <div className="text-grocery-800 flex w-full flex-1 flex-col justify-center px-6 py-8 sm:px-10 sm:py-10 md:max-w-[60%]">
@@ -106,25 +103,45 @@ export function LoginPage() {
             <p className="text-grocery-500 text-sm sm:text-base">Welcome to Grocery Plus</p>
           </div>
 
-          <form onSubmit={onSubmit} className="space-y-4">
-            <TextField
-              name="login"
-              type="email"
-              inputMode="email"
-              autoComplete="username"
-              required
-              label="Email or phone"
-              startAdornment={<EnvelopeIcon />}
-            />
-            <TextField
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              label="Password"
-              passwordShowToggle={false}
-              startAdornment={<LockIcon />}
-            />
+          <form onSubmit={handleSubmit(onValid)} className="space-y-4" noValidate>
+            <div>
+              <TextField
+                {...register('login')}
+                type="email"
+                inputMode="email"
+                autoComplete="username"
+                label="Email or phone"
+                startAdornment={<EnvelopeIcon />}
+                aria-invalid={errors.login ? true : undefined}
+                aria-describedby={errors.login ? 'login-error' : undefined}
+                inputClassName={errors.login ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : undefined}
+              />
+              {errors.login ? (
+                <p id="login-error" className="text-red-600 mt-1.5 text-xs" role="alert">
+                  {errors.login.message}
+                </p>
+              ) : null}
+            </div>
+            <div>
+              <TextField
+                {...register('password')}
+                type="password"
+                autoComplete="current-password"
+                label="Password"
+                passwordShowToggle={false}
+                startAdornment={<LockIcon />}
+                aria-invalid={errors.password ? true : undefined}
+                aria-describedby={errors.password ? 'password-error' : undefined}
+                inputClassName={
+                  errors.password ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : undefined
+                }
+              />
+              {errors.password ? (
+                <p id="password-error" className="text-red-600 mt-1.5 text-xs" role="alert">
+                  {errors.password.message}
+                </p>
+              ) : null}
+            </div>
             <div className="w-full text-left">
               <button
                 type="button"
@@ -167,10 +184,7 @@ export function LoginPage() {
 
           <p className="text-grocery-500 mt-8 text-center text-sm">
             Don&apos;t have an account?{' '}
-            <Link
-              className="text-sky-600 font-bold hover:underline"
-              to={paths.signUp}
-            >
+            <Link className="text-sky-600 font-bold hover:underline" to={paths.signUp}>
               Sign Up
             </Link>
           </p>

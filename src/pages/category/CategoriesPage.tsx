@@ -5,8 +5,6 @@ import { IconGrid } from '@/components/category/categoryIcons'
 import { iconForCategoryLabel } from '@/components/category/categoryFilterUtils'
 import { ProductCard } from '@/components/home/ProductCard'
 import { HomeBenefitsStrip } from '@/components/layout/HomeBenefitsStrip'
-import { SiteFooter } from '@/components/layout/SiteFooter'
-import { SiteHeader } from '@/components/layout/SiteHeader'
 import { paths } from '@/constants/paths'
 import {
   type CatalogProduct,
@@ -296,9 +294,8 @@ export function CategoriesPage() {
   }
 
   return (
-    <div className="bg-white flex min-h-svh w-full flex-col">
-      <SiteHeader />
-      <main className="flex-1">
+    <div className="bg-white flex w-full flex-col">
+      <div className="flex-1">
         <section
           className="relative isolate overflow-hidden px-4 py-16 md:py-20 h-[400px] md:h-auto"
           style={{
@@ -412,9 +409,8 @@ export function CategoriesPage() {
             </div>
           </div>
         </section>
-      </main>
+      </div>
       <HomeBenefitsStrip />
-      <SiteFooter />
     </div>
   )
 }

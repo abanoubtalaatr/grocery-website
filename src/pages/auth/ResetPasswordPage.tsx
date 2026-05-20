@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { LockIcon } from '@/components/ui/FormIcons'
@@ -8,8 +10,10 @@ import { paths } from '@/constants/paths'
 import { resetPasswordWithOtp } from '@/lib/api/authApi'
 import { ApiError } from '@/lib/api/apiError'
 import { toastApiError } from '@/lib/api/toastApiError'
-import { resetPasswordFormSchema } from '@/lib/validation/authSchemas'
-import { toastFirstZodIssue } from '@/lib/validation/toastZodError'
+import {
+  resetPasswordFormSchema,
+  type ResetPasswordFormValues,
+} from '@/lib/validation/authSchemas'
 
 type ResetLocationState = {
   identifier?: string
@@ -32,6 +36,16 @@ export function ResetPasswordPage() {
   const fromQuery = searchParams.get('identifier')?.trim() ?? ''
   const identifier = (fromState ?? fromQuery) || ''
 
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<ResetPasswordFormValues>({
+    resolver: zodResolver(resetPasswordFormSchema),
+    defaultValues: {
+      identifier: '',
+      otp: '',
+      password: '',
+      password_confirmation: '',
+    },
+  })
+
   useEffect(() => {
     if (!identifier) {
       navigate(paths.forgotPassword, { replace: true })
@@ -45,35 +59,25 @@ export function ResetPasswordPage() {
     navigate(paths.verifyOtp, { state: { identifier }, replace: true })
   }, [identifier, navigate, otp.length])
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    if (!identifier) {
-      return
-    }
-    const fd = new FormData(e.currentTarget)
-    const password = String(fd.get('password') ?? '')
-    const password_confirmation = String(fd.get('password_confirmation') ?? '')
+  useEffect(() => {
+    reset({
+      identifier,
+      otp,
+      password: '',
+      password_confirmation: '',
+    })
+  }, [identifier, otp, reset])
 
+  async function onValid(data: ResetPasswordFormValues) {
     if (otp.length < 6) {
       toast.error('Your verification session expired. Enter the code again.')
       navigate(paths.verifyOtp, { state: { identifier }, replace: true })
       return
     }
 
-    const parsed = resetPasswordFormSchema.safeParse({
-      identifier,
-      otp,
-      password,
-      password_confirmation,
-    })
-    if (!parsed.success) {
-      toastFirstZodIssue(parsed.error)
-      return
-    }
-
     setBusy(true)
     try {
-      const { token } = await resetPasswordWithOtp(parsed.data)
+      const { token } = await resetPasswordWithOtp(data)
       toast.success('Your password has been updated.')
       if (token) {
         navigate(paths.home, { replace: true })
@@ -122,25 +126,57 @@ export function ResetPasswordPage() {
           </p>
         </div>
 
-        <form onSubmit={onSubmit} className="flex flex-col gap-3">
-          <TextField
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            required
-            label="New password"
-            passwordShowToggle={false}
-            startAdornment={<LockIcon />}
-          />
-          <TextField
-            name="password_confirmation"
-            type="password"
-            autoComplete="new-password"
-            required
-            label="Confirm new password"
-            passwordShowToggle={false}
-            startAdornment={<LockIcon />}
-          />
+        <form onSubmit={handleSubmit(onValid)} className="flex flex-col gap-3" noValidate>
+          <input type="hidden" {...register('identifier')} />
+          <input type="hidden" {...register('otp')} />
+          <div>
+            <TextField
+              {...register('password')}
+              type="password"
+              autoComplete="new-password"
+              label="New password"
+              passwordShowToggle={false}
+              startAdornment={<LockIcon />}
+              aria-invalid={errors.password ? true : undefined}
+              aria-describedby={errors.password ? 'reset-password-error' : undefined}
+              inputClassName={
+                errors.password ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : undefined
+              }
+            />
+            {errors.password ? (
+              <p id="reset-password-error" className="text-red-600 mt-1.5 text-xs" role="alert">
+                {errors.password.message}
+              </p>
+            ) : null}
+          </div>
+          <div>
+            <TextField
+              {...register('password_confirmation')}
+              type="password"
+              autoComplete="new-password"
+              label="Confirm new password"
+              passwordShowToggle={false}
+              startAdornment={<LockIcon />}
+              aria-invalid={errors.password_confirmation ? true : undefined}
+              aria-describedby={
+                errors.password_confirmation ? 'reset-password-confirm-error' : undefined
+              }
+              inputClassName={
+                errors.password_confirmation
+                  ? 'border-red-500 focus:border-red-500 focus:ring-red-200'
+                  : undefined
+              }
+            />
+            {errors.password_confirmation ? (
+              <p
+                id="reset-password-confirm-error"
+                className="text-red-600 mt-1.5 text-xs"
+                role="alert"
+              >
+                {errors.password_confirmation.message}
+              </p>
+            ) : null}
+          </div>
           <Button type="submit" loading={busy}>
             Update password
           </Button>
@@ -160,10 +196,7 @@ export function ResetPasswordPage() {
               Start over
             </Link>
             {' · '}
-            <Link
-              to={paths.login}
-              className="text-grocery-900 font-medium underline"
-            >
+            <Link to={paths.login} className="text-grocery-900 font-medium underline">
               Back to login
             </Link>
           </p>

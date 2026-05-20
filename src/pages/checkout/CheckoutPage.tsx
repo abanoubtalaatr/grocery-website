@@ -1,7 +1,5 @@
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { SiteFooter } from '@/components/layout/SiteFooter'
-import { SiteHeader } from '@/components/layout/SiteHeader'
 import { Button } from '@/components/ui/Button'
 import { paths } from '@/constants/paths'
 import { useCart } from '@/features/cart/index'
@@ -27,9 +25,8 @@ export function CheckoutPage() {
   }
 
   return (
-    <div className="bg-grocery-50/40 flex min-h-svh w-full flex-col">
-      <SiteHeader />
-      <main className="flex-1 px-4 py-8">
+    <div className="bg-grocery-50/40 flex w-full flex-col">
+      <div className="flex-1 px-4 py-8">
         <div className="mx-auto max-w-2xl">
           <p className="text-grocery-600 text-sm">
             <Link to={paths.cart} className="text-grocery-900 font-medium underline">
@@ -79,8 +76,7 @@ export function CheckoutPage() {
             Place order
           </Button>
         </div>
-      </main>
-      <SiteFooter />
+      </div>
     </div>
   )
 }

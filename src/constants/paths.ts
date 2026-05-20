@@ -12,6 +12,7 @@ export const paths = {
   checkout: '/checkout',
   orderComplete: '/order-complete',
   order: '/order',
+  test: '/test',
   /** Account area (nested routes under `/profile/...`) */
   profile: '/profile',
 } as const

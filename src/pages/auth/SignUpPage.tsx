@@ -1,4 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { EnvelopeIcon, LockIcon, PhoneIcon, UserIcon } from '@/components/ui/FormIcons'
@@ -8,46 +10,40 @@ import { paths } from '@/constants/paths'
 import { registerAccount } from '@/lib/api/authApi'
 import { ApiError } from '@/lib/api/apiError'
 import { toastApiError } from '@/lib/api/toastApiError'
-import { signUpFormSchema } from '@/lib/validation/authSchemas'
-import { toastFirstZodIssue } from '@/lib/validation/toastZodError'
+import { signUpFormSchema, type SignUpFormValues } from '@/lib/validation/authSchemas'
 
 export function SignUpPage() {
-  const [agree, setAgree] = useState(false)
   const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const form = e.currentTarget
-    const fd = new FormData(form)
-    const username = String(fd.get('username') ?? '').trim()
-    const email = String(fd.get('email') ?? '').trim()
-    const phone = String(fd.get('phone') ?? '').trim()
-    const password = String(fd.get('password') ?? '')
-    const password_confirmation = String(fd.get('password_confirmation') ?? '')
+  const {
+    register,
+    handleSubmit,
+    control,
+    formState: { errors },
+  } = useForm<SignUpFormValues>({
+    resolver: zodResolver(signUpFormSchema),
+    defaultValues: {
+      username: '',
+      email: '',
+      phone: '',
+      password: '',
+      password_confirmation: '',
+      agree: false,
+    },
+  })
 
-    const parsed = signUpFormSchema.safeParse({
-      username,
-      email,
-      phone,
-      password,
-      password_confirmation,
-      agree,
-    })
-    if (!parsed.success) {
-      toastFirstZodIssue(parsed.error)
-      return
-    }
+  const agree = useWatch({ control, name: 'agree' })
 
-    const d = parsed.data
+  async function onValid(data: SignUpFormValues) {
     setBusy(true)
     try {
       await registerAccount({
-        username: d.username,
-        email: d.email,
-        phone: d.phone,
-        password: d.password,
-        password_confirmation: d.password_confirmation,
+        username: data.username,
+        email: data.email,
+        phone: data.phone,
+        password: data.password,
+        password_confirmation: data.password_confirmation,
         agree_terms: 1,
       })
       toast.success('Account created successfully.')
@@ -87,58 +83,120 @@ export function SignUpPage() {
           <p className="text-grocery-500 mb-30 mt-1 text-sm">Just a few things to get started</p>
         </div>
 
-        <form onSubmit={onSubmit} className="flex flex-col gap-3">
-          <TextField
-            name="username"
-            autoComplete="username"
-            required
-            label="Username"
-            startAdornment={<UserIcon />}
-          />
-          <TextField
-            name="email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            required
-            label="Email"
-            startAdornment={<EnvelopeIcon />}
-          />
-          <TextField
-            name="phone"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            required
-            label="Phone number"
-            startAdornment={<PhoneIcon />}
-          />
-          <TextField
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            required
-            label="Password"
-            startAdornment={<LockIcon />}
-          />
-          <TextField
-            name="password_confirmation"
-            type="password"
-            autoComplete="new-password"
-            required
-            label="Confirm password"
-            startAdornment={<LockIcon />}
-          />
-          <label className="text-grocery-600 flex cursor-pointer items-start gap-3 text-sm">
-            <input
-              type="checkbox"
-              checked={agree}
-              onChange={(e) => setAgree(e.target.checked)}
-              className="text-grocery-900 mt-0.5 h-4 w-4 rounded border-grocery-300"
-              required
+        <form onSubmit={handleSubmit(onValid)} className="flex flex-col gap-3" noValidate>
+          <div>
+            <TextField
+              {...register('username')}
+              autoComplete="username"
+              label="Username"
+              startAdornment={<UserIcon />}
+              aria-invalid={errors.username ? true : undefined}
+              aria-describedby={errors.username ? 'username-error' : undefined}
+              inputClassName={
+                errors.username ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : undefined
+              }
             />
-            I agree to the terms and conditions
-          </label>
+            {errors.username ? (
+              <p id="username-error" className="text-red-600 mt-1.5 text-xs" role="alert">
+                {errors.username.message}
+              </p>
+            ) : null}
+          </div>
+          <div>
+            <TextField
+              {...register('email')}
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              label="Email"
+              startAdornment={<EnvelopeIcon />}
+              aria-invalid={errors.email ? true : undefined}
+              aria-describedby={errors.email ? 'email-error' : undefined}
+              inputClassName={errors.email ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : undefined}
+            />
+            {errors.email ? (
+              <p id="email-error" className="text-red-600 mt-1.5 text-xs" role="alert">
+                {errors.email.message}
+              </p>
+            ) : null}
+          </div>
+          <div>
+            <TextField
+              {...register('phone')}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              label="Phone number"
+              startAdornment={<PhoneIcon />}
+              aria-invalid={errors.phone ? true : undefined}
+              aria-describedby={errors.phone ? 'phone-error' : undefined}
+              inputClassName={errors.phone ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : undefined}
+            />
+            {errors.phone ? (
+              <p id="phone-error" className="text-red-600 mt-1.5 text-xs" role="alert">
+                {errors.phone.message}
+              </p>
+            ) : null}
+          </div>
+          <div>
+            <TextField
+              {...register('password')}
+              type="password"
+              autoComplete="new-password"
+              label="Password"
+              startAdornment={<LockIcon />}
+              aria-invalid={errors.password ? true : undefined}
+              aria-describedby={errors.password ? 'password-error' : undefined}
+              inputClassName={
+                errors.password ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : undefined
+              }
+            />
+            {errors.password ? (
+              <p id="password-error" className="text-red-600 mt-1.5 text-xs" role="alert">
+                {errors.password.message}
+              </p>
+            ) : null}
+          </div>
+          <div>
+            <TextField
+              {...register('password_confirmation')}
+              type="password"
+              autoComplete="new-password"
+              label="Confirm password"
+              startAdornment={<LockIcon />}
+              aria-invalid={errors.password_confirmation ? true : undefined}
+              aria-describedby={errors.password_confirmation ? 'password_confirmation-error' : undefined}
+              inputClassName={
+                errors.password_confirmation
+                  ? 'border-red-500 focus:border-red-500 focus:ring-red-200'
+                  : undefined
+              }
+            />
+            {errors.password_confirmation ? (
+              <p
+                id="password_confirmation-error"
+                className="text-red-600 mt-1.5 text-xs"
+                role="alert"
+              >
+                {errors.password_confirmation.message}
+              </p>
+            ) : null}
+          </div>
+          <div>
+            <label className="text-grocery-600 flex cursor-pointer items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                {...register('agree')}
+                className="text-grocery-900 mt-0.5 h-4 w-4 rounded border-grocery-300"
+              />
+              I agree to the terms and conditions
+            </label>
+            {errors.agree ? (
+              <p className="text-red-600 mt-1.5 text-xs" role="alert">
+                {errors.agree.message}
+              </p>
+            ) : null}
+          </div>
           <Button type="submit" disabled={!agree} loading={busy}>
             Sign up
           </Button>

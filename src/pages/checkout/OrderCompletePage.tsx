@@ -1,13 +1,10 @@
 import { Link } from 'react-router-dom'
-import { SiteFooter } from '@/components/layout/SiteFooter'
-import { SiteHeader } from '@/components/layout/SiteHeader'
 import { paths } from '@/constants/paths'
 
 export function OrderCompletePage() {
   return (
-    <div className="bg-grocery-50/40 flex min-h-svh w-full flex-col">
-      <SiteHeader />
-      <main className="flex flex-1 flex-col items-center justify-center px-4 py-16">
+    <div className="bg-grocery-50/40 flex w-full flex-col">
+      <div className="flex flex-1 flex-col items-center justify-center px-4 py-16">
         <div className="border-grocery-100 bg-white max-w-md rounded-2xl border p-10 text-center shadow-sm">
           <div className="bg-emerald-50 text-emerald-700 mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full text-2xl">
             ✓
@@ -24,8 +21,7 @@ export function OrderCompletePage() {
             Continue shopping
           </Link>
         </div>
-      </main>
-      <SiteFooter />
+      </div>
     </div>
   )
 }

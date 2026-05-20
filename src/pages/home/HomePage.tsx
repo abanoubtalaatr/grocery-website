@@ -6,13 +6,14 @@ import { HotDealsSection } from '@/components/home/HotDealsSection'
 import { NewProductsSection } from '@/components/home/NewProductsSection'
 import { OffersSection } from '@/components/home/OffersSection'
 import { HomeBenefitsStrip } from '@/components/layout/HomeBenefitsStrip'
-import { SiteFooter } from '@/components/layout/SiteFooter'
-import { SiteHeader } from '@/components/layout/SiteHeader'
+import { useDispatch } from 'react-redux'
+import { decrement, increment } from '@/features/home';
 
 type HomeLocationState = { scrollTo?: string } | null
 
 export function HomePage() {
   const location = useLocation()
+  const dispatch = useDispatch()
 
   useEffect(() => {
     const state = location.state as HomeLocationState
@@ -24,17 +25,16 @@ export function HomePage() {
   }, [location])
 
   return (
-    <div className="bg-white flex min-h-svh w-full flex-col">
-      <SiteHeader />
-      <main className="flex-1">
+    <div className="bg-white flex w-full flex-col">
+      <div className="flex-1">
         <HeroBanner />
+        
         <HotDealsSection />
         <NewProductsSection />
         <OffersSection />
         <BestSellsSection />
-      </main>
+      </div>
       <HomeBenefitsStrip />
-      <SiteFooter />
     </div>
   )
 }

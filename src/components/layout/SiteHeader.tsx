@@ -14,6 +14,7 @@ import {
 } from '@/lib/auth/authTokenStorage'
 import { useCart } from '@/features/cart/index'
 import { cn } from '@/lib/cn'
+import { useAppSelector } from '@/store/hooks'
 
 function HomeNavIcon({ className }: { className?: string }) {
   return (
@@ -120,6 +121,7 @@ export function SiteHeader() {
   const [loggingOut, setLoggingOut] = useState(false)
   const { totalQuantity } = useCart()
   const profileLabel = hasToken ? getAuthDisplayName() : ''
+  const counter = useAppSelector((state: any) => state.counter.value)
 
   async function onLogout() {
     if (loggingOut) {
@@ -230,6 +232,7 @@ export function SiteHeader() {
               loading={loggingOut}
             >
               Log out
+              {/* {counter} */}
             </Button>
           ) : (
             <>

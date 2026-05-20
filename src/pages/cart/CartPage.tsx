@@ -1,6 +1,4 @@
 import { Link } from 'react-router-dom'
-import { SiteFooter } from '@/components/layout/SiteFooter'
-import { SiteHeader } from '@/components/layout/SiteHeader'
 import { paths } from '@/constants/paths'
 import { useCart } from '@/features/cart/index'
 
@@ -22,7 +20,6 @@ export function CartPage() {
 
   return (
     <div className="bg-grocery-50/40 flex min-h-svh w-full flex-col">
-      <SiteHeader />
       <main className="flex-1 px-4 py-8">
         <div className="mx-auto max-w-4xl">
           <h1 className="text-grocery-900 text-2xl font-bold tracking-tight md:text-3xl">
@@ -146,7 +143,6 @@ export function CartPage() {
           )}
         </div>
       </main>
-      <SiteFooter />
     </div>
   )
 }

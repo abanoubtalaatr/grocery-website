@@ -1,0 +1,6 @@
+@layer components {
+  /** Vertical rule between flex items — tweak `h-*` / `bg-*` here */
+  .separator {
+    @apply h-8 w-px shrink-0 bg-grocery-200;
+  }
+}

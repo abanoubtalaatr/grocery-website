@@ -61,3 +61,4 @@ export const resetPasswordFormSchema = z
 
 export type LoginFormValues = z.infer<typeof loginFormSchema>
 export type SignUpFormValues = z.infer<typeof signUpFormSchema>
+export type ResetPasswordFormValues = z.infer<typeof resetPasswordFormSchema>
